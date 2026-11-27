@@ -1,0 +1,45 @@
+# ═════════════════════════════════════════════════════════════════
+# InvoQuick — Enterprise Security & Emergency Patch Hardening
+# ═════════════════════════════════════════════════════════════════
+
+# 1. Prevent Directory Browsing
+Options -Indexes -MultiViews
+
+# 2. Block Access to Hidden / Sensitive Files (.env, .git, config.php, etc.)
+<FilesMatch "(^\.|\.(ini|log|conf|bak|sql|sh|env|md)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Deny,Allow
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# 3. Emergency Patch: CVE-2024-4577 (PHP CGI Argument Injection on Windows)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block CVE-2024-4577 / Soft Hyphen best-fit mapping exploitation
+    RewriteCond %{QUERY_STRING} ^(%ad|-d|-s|-b) [NC,OR]
+    RewriteCond %{QUERY_STRING} .*(%ad|%AD|-d|-s|-b).* [NC]
+    RewriteRule .* - [F,L]
+
+    # Block Path Traversal (../ or ..\)
+    RewriteCond %{QUERY_STRING} (\.\./|\.\.\\) [NC,OR]
+    RewriteCond %{THE_REQUEST} (\.\./|\.\.\\) [NC]
+    RewriteRule .* - [F,L]
+
+    # Block eval, base64_decode, or script tags in query strings
+    RewriteCond %{QUERY_STRING} (base64_encode|base64_decode|eval\(|<script|GLOBALS|\[0-9]\{1,3\}\.[0-9]\{1,3\}) [NC]
+    RewriteRule .* - [F,L]
+</IfModule>
+
+# 4. Global HTTP Security Headers
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+    Header set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
